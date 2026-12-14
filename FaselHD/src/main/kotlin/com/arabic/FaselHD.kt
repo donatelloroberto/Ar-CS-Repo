@@ -11,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import java.util.ArrayList
+import java.net.URLEncoder
 
 class FaselHD : MainAPI() {
     override var mainUrl = "https://www.faselhds.biz"
@@ -81,7 +82,7 @@ class FaselHD : MainAPI() {
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
-        val q = query.replace(" ", "+")
+        val q = URLEncoder.encode(query, "UTF-8")
         var d = app.get("$mainUrl/?s=$q").document
         if (d.select("title").text() == "Just a moment...") {
             d = app.get("$alternativeUrl/?s=$q", interceptor = cfKiller, timeout = 120).document
@@ -170,7 +171,9 @@ class FaselHD : MainAPI() {
                 title,
                 url,
                 TvType.TvSeries,
-                episodes.distinct().sortedBy { it.episode }
+                episodes.distinct().sortedWith(
+                    compareBy<Episode> { it.season ?: 0 }.thenBy { it.episode ?: 0 }
+                )
             ) {
                 this.duration = duration
                 this.posterUrl = posterUrl
