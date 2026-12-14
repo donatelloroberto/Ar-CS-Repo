@@ -1,0 +1,13 @@
+# Gradle build output and local caches
+.gradle/
+**/build/
+.kotlin/
+
+# IDE state
+.idea/
+*.iml
+
+# Local build and debugging transcripts
+/build_*.txt
+/debug_*.txt
+/compile_error.txt

@@ -5,6 +5,7 @@ import com.lagradost.cloudstream3.utils.*
 import org.jsoup.nodes.Element
 import com.lagradost.nicehttp.NiceResponse
 import kotlinx.coroutines.delay
+import java.net.URLEncoder
 
 class EgyBest : MainAPI() {
     override var mainUrl = "https://egybest.la"
@@ -108,7 +109,8 @@ class EgyBest : MainAPI() {
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
-        val document = getSafe("$mainUrl/?s=$query").document
+        val encodedQuery = URLEncoder.encode(query, "UTF-8")
+        val document = getSafe("$mainUrl/?s=$encodedQuery").document
         return document.select(".movie, .card, article.item, .film-card, .search-result").mapNotNull { 
             it.toSearchResult() 
         }
