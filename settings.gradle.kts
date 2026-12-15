@@ -1,8 +1,8 @@
 pluginManagement {
     repositories {
-        gradlePluginPortal()
         google()
         mavenCentral()
+        gradlePluginPortal()
         maven("https://jitpack.io")
     }
 }
@@ -24,6 +24,7 @@ include(
     "CimaLeek",
     "EgyBest",
     "EgyDead",
-    "ArabSeed",
-    "ExampleProvider"
+    "ArabSeed"
+    // Uncomment for local template testing only:
+    // "ExampleProvider"
 )

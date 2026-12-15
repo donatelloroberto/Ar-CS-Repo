@@ -1,10 +1,10 @@
-version = 6
+version = 7
 
 cloudstream {
     language = "ar"
     description = "عرب سيد - مشاهدة أفلام ومسلسلات"
 
-    authors = listOf("AbuRepo")
+    authors = listOf("donatelloroberto", "AbuRepo")
 
     status = 1
 

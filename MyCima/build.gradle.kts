@@ -1,10 +1,10 @@
-version = 6
+version = 7
 
 cloudstream {
     language = "ar"
     description = "ماي سيما - مشاهدة أحدث الأفلام والمسلسلات"
 
-    authors = listOf("AbuRepo")
+    authors = listOf("donatelloroberto", "AbuRepo")
 
     status = 1
 

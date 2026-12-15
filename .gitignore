@@ -2,6 +2,10 @@
 .gradle/
 **/build/
 .kotlin/
+local.properties
+
+# Built plugin artifacts (published to the `builds` branch by CI)
+*.cs3
 
 # IDE state
 .idea/
@@ -11,3 +15,5 @@
 /build_*.txt
 /debug_*.txt
 /compile_error.txt
+debug_html.txt
+plugins_view.json

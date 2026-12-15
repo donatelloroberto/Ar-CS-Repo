@@ -1,10 +1,10 @@
-version = 6
+version = 7
 
 cloudstream {
     language = "ar"
     description = "مشاهدة افلام ومسلسلات - CimaLeek"
 
-    authors = listOf("AbuRepo")
+    authors = listOf("donatelloroberto", "AbuRepo")
 
     status = 1
 
@@ -15,5 +15,5 @@ cloudstream {
         "AsianDrama"
     )
 
-    iconUrl = "https://cimalek.art/favicon.ico"
+    iconUrl = "https://cimaleek.to/favicon.ico"
 }

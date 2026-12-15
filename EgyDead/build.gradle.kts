@@ -1,10 +1,10 @@
-version = 6
+version = 7
 
 cloudstream {
     language = "ar"
     description = "مشاهدة افلام و مسلسلات و انمي - EgyDead"
 
-    authors = listOf("AbuRepo")
+    authors = listOf("donatelloroberto", "AbuRepo")
 
     status = 1
 
@@ -14,5 +14,5 @@ cloudstream {
         "Anime"
     )
 
-    iconUrl = "https://egydead.skin/wp-content/uploads/2023/05/cropped-favicon-270x270.png"
+    iconUrl = "https://egydead.media/favicon.ico"
 }

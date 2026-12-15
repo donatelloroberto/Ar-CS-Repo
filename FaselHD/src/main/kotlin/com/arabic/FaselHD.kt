@@ -1,17 +1,19 @@
 package com.arabic
 
+import com.arabic.common.ArabicProviderUtils
 import com.lagradost.cloudstream3.*
-import com.lagradost.cloudstream3.utils.*
-import com.lagradost.cloudstream3.utils.M3u8Helper
-import com.lagradost.cloudstream3.network.WebViewResolver
 import com.lagradost.cloudstream3.network.CloudflareKiller
+import com.lagradost.cloudstream3.network.WebViewResolver
+import com.lagradost.cloudstream3.utils.*
 import com.lagradost.nicehttp.requestCreator
-import org.jsoup.nodes.Element
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import java.util.ArrayList
+import org.jsoup.nodes.Element
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 class FaselHD : MainAPI() {
     override var mainUrl = "https://www.faselhds.biz"
@@ -30,7 +32,8 @@ class FaselHD : MainAPI() {
     private val cfKiller = CloudflareKiller()
 
     private fun String.getIntFromText(): Int? {
-        return Regex("""\d+""").find(this)?.groupValues?.firstOrNull()?.toIntOrNull()
+        return Regex("""\d+""").find(ArabicProviderUtils.normalizeArabicDigits(this))
+            ?.groupValues?.firstOrNull()?.toIntOrNull()
     }
 
     override val mainPage = mainPageOf(
@@ -40,89 +43,113 @@ class FaselHD : MainAPI() {
         "$mainUrl/movies_top_imdb/page/" to "الافلام الاعلي تقييما IMDB",
         "$mainUrl/series/page/" to "مسلسلات",
         "$mainUrl/recent_series/page/" to "المضاف حديثا",
-        "$mainUrl/anime/page/" to "الأنمي",
+        "$mainUrl/anime/page/" to "الأنمي"
     )
 
     private fun Element.toSearchResult(): SearchResponse? {
-        val url = select("div.postDiv a").attr("href")
-        if (url.isBlank()) return null
-        
-        val posterUrl = select("div.postDiv a div img").attr("data-src").ifBlank {
-            select("div.postDiv a div img").attr("src")
+        val anchor = selectFirst("div.postDiv a, a") ?: return null
+        val url = ArabicProviderUtils.normalizeUrl(anchor.attr("href"), mainUrl) ?: return null
+        val img = selectFirst("div.postDiv img, img")
+        val posterUrl = ArabicProviderUtils.extractPoster(img, mainUrl)
+        val rawTitle = img?.attr("alt")?.trim()?.takeIf { it.isNotBlank() }
+            ?: selectFirst(".h1, h3, .title")?.text()?.trim()
+            ?: anchor.attr("title").trim()
+        if (rawTitle.isBlank()) return null
+
+        val qualityText = selectFirst(".quality")?.text()?.replace(Regex("""1080p\s*|-"""), "")
+        val year = ArabicProviderUtils.extractYear(rawTitle)
+        val cleanTitle = ArabicProviderUtils.cleanArabicTitle(rawTitle, year)
+        val headers = cfKiller.getCookieHeaders(mainUrl).toMap()
+
+        val type = when {
+            rawTitle.contains("انمي") || rawTitle.contains("أنمي") || url.contains("/anime/") -> TvType.Anime
+            rawTitle.contains("فيلم") || url.contains("/movies/") -> TvType.Movie
+            else -> TvType.TvSeries
         }
-        val title = select("div.postDiv a div img").attr("alt")
-        val quality = select(".quality").first()?.text()?.replace("1080p |-".toRegex(), "")
-        val type = if (title.contains("فيلم")) TvType.Movie else TvType.TvSeries
-        
-        return newMovieSearchResponse(
-            title.replace("الموسم الأول|برنامج|فيلم|مترجم|اون لاين|مسلسل|مشاهدة|انمي|أنمي".toRegex(), ""),
-            url,
-            type
-        ) {
-            this.posterUrl = posterUrl
-            this.quality = getQualityFromString(quality)
-            this.posterHeaders = cfKiller.getCookieHeaders(alternativeUrl).toMap()
+
+        return if (type == TvType.Movie) {
+            newMovieSearchResponse(cleanTitle, url, TvType.Movie) {
+                this.posterUrl = posterUrl
+                this.year = year
+                this.quality = ArabicProviderUtils.parseSearchQuality(qualityText)
+                this.posterHeaders = headers
+            }
+        } else {
+            newTvSeriesSearchResponse(cleanTitle, url, type) {
+                this.posterUrl = posterUrl
+                this.year = year
+                this.quality = ArabicProviderUtils.parseSearchQuality(qualityText)
+                this.posterHeaders = headers
+            }
         }
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        var doc = app.get(request.data + page).document
-        if (doc.select("title").text() == "Just a moment...") {
-            doc = app.get(
-                request.data.replace(mainUrl, alternativeUrl) + page,
-                interceptor = cfKiller,
-                timeout = 120
-            ).document
-        }
-        val list = doc.select("div[id=\"postList\"] div[class=\"col-xl-2 col-lg-2 col-md-3 col-sm-3\"]")
-            .mapNotNull { element ->
-                element.toSearchResult()
-            }
-        return newHomePageResponse(request.name, list)
+        val targetUrl = request.data + page
+        val fallbackUrl = targetUrl.replace(mainUrl, alternativeUrl)
+        val doc = ArabicProviderUtils.safeGet(
+            url = targetUrl,
+            mainUrl = mainUrl,
+            cfKiller = cfKiller,
+            fallbackUrl = fallbackUrl,
+            timeout = 60L
+        ).document
+
+        val list = doc.select("div#postList div.postDiv").mapNotNull { it.toSearchResult() }
+        return newHomePageResponse(request.name, list, hasNext = list.isNotEmpty())
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
         val q = URLEncoder.encode(query, "UTF-8")
-        var d = app.get("$mainUrl/?s=$q").document
-        if (d.select("title").text() == "Just a moment...") {
-            d = app.get("$alternativeUrl/?s=$q", interceptor = cfKiller, timeout = 120).document
-        }
-        return d.select("div[id=\"postList\"] div[class=\"col-xl-2 col-lg-2 col-md-3 col-sm-3\"]")
-            .mapNotNull {
-                it.toSearchResult()
-            }
+        val doc = ArabicProviderUtils.safeGet(
+            url = "$mainUrl/?s=$q",
+            mainUrl = mainUrl,
+            cfKiller = cfKiller,
+            fallbackUrl = "$alternativeUrl/?s=$q",
+            timeout = 60L
+        ).document
+
+        return doc.select("div#postList div.postDiv").mapNotNull { it.toSearchResult() }
     }
 
-    override suspend fun load(url   : String): LoadResponse {
-        var doc = app.get(url).document
-        if (doc.select("title").text() == "Just a moment...") {
-            doc = app.get(url, interceptor = cfKiller, timeout = 120).document
-        }
-        
-        val isMovie = doc.select("div.epAll").isEmpty()
-        val posterUrl = doc.select("div.posterImg img").attr("src")
-            .ifEmpty { doc.select("div.seasonDiv.active img").attr("data-src") }
+    override suspend fun load(url: String): LoadResponse? {
+        val fallbackUrl = url.replace(mainUrl, alternativeUrl)
+        val doc = ArabicProviderUtils.safeGet(
+            url = url,
+            mainUrl = mainUrl,
+            cfKiller = cfKiller,
+            fallbackUrl = fallbackUrl,
+            timeout = 60L
+        ).document
 
-        val year = doc.select("div[id=\"singleList\"] div[class=\"col-xl-6 col-lg-6 col-md-6 col-sm-6\"]")
-            .firstOrNull { it.text().contains("سنة|موعد".toRegex()) }
+        val rawTitle = doc.selectFirst("h1, title")?.text()
+            ?.replace(" - فاصل إعلاني", "")
+            ?.trim()
+            ?: return null
+
+        val isMovie = doc.select("div.epAll a").isEmpty() && doc.select("div#seasonList div.seasonDiv").isEmpty()
+        val posterUrl = ArabicProviderUtils.extractPoster(
+            doc.selectFirst("div.posterImg img") ?: doc.selectFirst("div.seasonDiv.active img"),
+            mainUrl
+        )
+
+        val infoItems = doc.select("div#singleList > div")
+        val year = infoItems.firstOrNull { it.text().contains(Regex("سنة|موعد")) }
+            ?.text()?.let { ArabicProviderUtils.extractYear(it) }
+            ?: ArabicProviderUtils.extractYear(rawTitle)
+
+        val title = ArabicProviderUtils.cleanArabicTitle(rawTitle, year)
+
+        val duration = infoItems.firstOrNull { it.text().contains(Regex("مدة|توقيت")) }
             ?.text()?.getIntFromText()
 
-        val title = doc.select("title").text()
-            .replace(" - فاصل إعلاني", "")
-            .replace("الموسم الأول|برنامج|فيلم|مترجم|اون لاين|مسلسل|مشاهدة|انمي|أنمي|$year".toRegex(), "")
+        val tags = doc.select("div#singleList div:contains(تصنيف) a")
+            .map { it.text().trim() }
+            .filter { it.isNotBlank() }
 
-        val duration = doc.select("div[id=\"singleList\"] div[class=\"col-xl-6 col-lg-6 col-md-6 col-sm-6\"]")
-            .firstOrNull { it.text().contains("مدة|توقيت".toRegex()) }
-            ?.text()?.getIntFromText()
-
-        val tags = doc.select("div[id=\"singleList\"] div[class=\"col-xl-6 col-lg-6 col-md-6 col-sm-6\"]:contains(تصنيف الفيلم) a")
-            .map { it.text() }
-
-        val recommendations = doc.select("div#postList div.postDiv").mapNotNull {
-            it.toSearchResult()
-        }
-
-        val synopsis = doc.select("div.singleDesc p").text()
+        val recommendations = doc.select("div#postList div.postDiv").mapNotNull { it.toSearchResult() }
+        val synopsis = doc.selectFirst("div.singleDesc p, div.singleDesc")?.text()?.trim()
+        val headers = cfKiller.getCookieHeaders(mainUrl).toMap()
 
         return if (isMovie) {
             newMovieLoadResponse(title, url, TvType.Movie, url) {
@@ -132,56 +159,76 @@ class FaselHD : MainAPI() {
                 this.duration = duration
                 this.tags = tags
                 this.recommendations = recommendations
-                this.posterHeaders = cfKiller.getCookieHeaders(alternativeUrl).toMap()
+                this.posterHeaders = headers
             }
         } else {
-            val episodes = ArrayList<Episode>()
-            doc.select("div.epAll a").map {
+            val activeSeasonNum = ArabicProviderUtils.extractSeasonNumber(
+                doc.selectFirst("div.seasonDiv.active div.title")?.text()
+            ) ?: 1
+
+            val episodes = mutableListOf<Episode>()
+            doc.select("div.epAll a").forEach { ep ->
+                val epHref = ArabicProviderUtils.normalizeUrl(ep.attr("href"), mainUrl) ?: return@forEach
+                val epText = ep.text().trim()
                 episodes.add(
-                    newEpisode(it.attr("href")) {
-                        this.name = it.text()
-                        this.season = doc.select("div.seasonDiv.active div.title").text().getIntFromText() ?: 1
-                        this.episode = it.text().getIntFromText()
+                    newEpisode(epHref) {
+                        this.name = epText
+                        this.season = activeSeasonNum
+                        this.episode = ArabicProviderUtils.extractEpisodeNumber(epText)
                     }
                 )
             }
-            val seasonEpisodes = coroutineScope {
-                doc.select("div[id=\"seasonList\"] div[class=\"col-xl-2 col-lg-3 col-md-6\"] div.seasonDiv")
+
+            val otherSeasonEpisodes = coroutineScope {
+                doc.select("div#seasonList div.seasonDiv")
                     .not(".active")
                     .map { seasonElement ->
                         async {
-                            val id = seasonElement.attr("onclick").replace(".*\\/\\?p=|'".toRegex(), "")
-                            var s = app.get("$mainUrl/?p=$id").document
-                            if (s.select("title").text() == "Just a moment...") {
-                                s = app.get("$alternativeUrl/?p=$id", interceptor = cfKiller).document
-                            }
-                            s.select("div.epAll a").map {
-                                newEpisode(it.attr("href")) {
-                                    this.name = it.text()
-                                    this.season =
-                                        s.select("div.seasonDiv.active div.title").text().getIntFromText()
-                                    this.episode = it.text().getIntFromText()
+                            try {
+                                val onclick = seasonElement.attr("onclick")
+                                val id = Regex("""[?&]p=(\d+)""").find(onclick)?.groupValues?.getOrNull(1)
+                                    ?: return@async emptyList<Episode>()
+                                val seasonDoc = ArabicProviderUtils.safeGet(
+                                    url = "$mainUrl/?p=$id",
+                                    mainUrl = mainUrl,
+                                    cfKiller = cfKiller,
+                                    fallbackUrl = "$alternativeUrl/?p=$id",
+                                    timeout = 45L
+                                ).document
+                                val seasonNum = ArabicProviderUtils.extractSeasonNumber(
+                                    seasonDoc.selectFirst("div.seasonDiv.active div.title")?.text()
+                                        ?: seasonElement.text()
+                                ) ?: 1
+                                seasonDoc.select("div.epAll a").mapNotNull { ep ->
+                                    val epHref = ArabicProviderUtils.normalizeUrl(ep.attr("href"), mainUrl)
+                                        ?: return@mapNotNull null
+                                    val epText = ep.text().trim()
+                                    newEpisode(epHref) {
+                                        this.name = epText
+                                        this.season = seasonNum
+                                        this.episode = ArabicProviderUtils.extractEpisodeNumber(epText)
+                                    }
                                 }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                emptyList()
                             }
                         }
                     }.awaitAll().flatten()
             }
-            episodes.addAll(seasonEpisodes)
-            newTvSeriesLoadResponse(
-                title,
-                url,
-                TvType.TvSeries,
-                episodes.distinct().sortedWith(
-                    compareBy<Episode> { it.season ?: 0 }.thenBy { it.episode ?: 0 }
-                )
-            ) {
+
+            episodes.addAll(otherSeasonEpisodes)
+            val sortedEpisodes = ArabicProviderUtils.sortAndDeduplicateEpisodes(episodes)
+
+            newTvSeriesLoadResponse(title, url, TvType.TvSeries, sortedEpisodes) {
                 this.duration = duration
                 this.posterUrl = posterUrl
                 this.year = year
                 this.plot = synopsis
                 this.tags = tags
                 this.recommendations = recommendations
-                this.posterHeaders = cfKiller.getCookieHeaders(alternativeUrl).toMap()
+                this.posterHeaders = headers
             }
         }
     }
@@ -192,64 +239,125 @@ class FaselHD : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        var doc = app.get(data).document
-        if (doc.select("title").text() == "Just a moment...") {
-            doc = app.get(data, interceptor = cfKiller).document
+        val doc = ArabicProviderUtils.safeGet(
+            url = data,
+            mainUrl = mainUrl,
+            cfKiller = cfKiller,
+            fallbackUrl = data.replace(mainUrl, alternativeUrl),
+            timeout = 60L
+        ).document
+
+        val seen = ConcurrentHashMap.newKeySet<String>()
+        val foundAny = AtomicBoolean(false)
+
+        val emitLink: (ExtractorLink) -> Unit = { link ->
+            if (seen.add(link.url)) {
+                foundAny.set(true)
+                callback.invoke(link)
+            }
         }
 
+        // Collect iframe + server tab URLs (including onclick="player_iframe.location.href = '...'")
+        val iframeUrls = LinkedHashSet<String>()
+        doc.select("iframe[name='player_iframe'], iframe").forEach { iframe ->
+            val src = iframe.attr("src").ifBlank { iframe.attr("data-src") }
+            ArabicProviderUtils.normalizeUrl(src, mainUrl)?.let { iframeUrls.add(it) }
+        }
+        doc.select(".tabs-ul li[onclick], ul.tabs-ul li[onclick]").forEach { tab ->
+            val onclick = tab.attr("onclick")
+            Regex("""['"](https?://[^'"]+)['"]""").find(onclick)?.groupValues?.getOrNull(1)?.let {
+                iframeUrls.add(it)
+            }
+        }
+
+        val downloadUrl = ArabicProviderUtils.normalizeUrl(
+            doc.selectFirst(".downloadLinks a")?.attr("href"),
+            mainUrl
+        )
+
         coroutineScope {
-            listOf(
-                doc.select(".downloadLinks a").attr("href") to "download",
-                doc.select("iframe[name=\"player_iframe\"]").attr("src") to "iframe"
-            ).map { (url, method) ->
-                async {
-                    if (url.isNotBlank()) {
-                        try {
-                            if (method == "download") {
-                                val player = app.post(
-                                    url,
-                                    interceptor = cfKiller,
-                                    referer = mainUrl,
-                                    timeout = 120
-                                ).document
-                                val directLink = player.select("div.dl-link a").attr("href")
-                                if (directLink.isNotBlank()) {
-                                    callback.invoke(
-                                        newExtractorLink(
-                                            source = this@FaselHD.name,
-                                            name = "${this@FaselHD.name} Download Source",
-                                            url = directLink,
-                                            type = ExtractorLinkType.VIDEO
-                                        ) {
-                                            this.referer = this@FaselHD.mainUrl
-                                            this.quality = Qualities.Unknown.value
-                                        }
-                                    )
+            val jobs = mutableListOf<kotlinx.coroutines.Deferred<Unit>>()
+
+            if (!downloadUrl.isNullOrBlank()) {
+                jobs += async {
+                    try {
+                        val player = app.post(
+                            downloadUrl,
+                            interceptor = cfKiller,
+                            referer = mainUrl,
+                            timeout = 60L
+                        ).document
+                        val directLink = ArabicProviderUtils.normalizeUrl(
+                            player.selectFirst("div.dl-link a")?.attr("href"),
+                            mainUrl
+                        )
+                        if (!directLink.isNullOrBlank()) {
+                            emitLink(
+                                newExtractorLink(
+                                    source = this@FaselHD.name,
+                                    name = "${this@FaselHD.name} Download",
+                                    url = directLink,
+                                    type = ExtractorLinkType.VIDEO
+                                ) {
+                                    this.referer = this@FaselHD.mainUrl
+                                    this.quality = ArabicProviderUtils.inferVideoQuality(directLink)
                                 }
-                            } else if (method == "iframe") {
-                                val webView = WebViewResolver(
-                                    Regex("""master\.m3u8""")
-                                ).resolveUsingWebView(
-                                    requestCreator(
-                                        "GET", url, referer = mainUrl
-                                    )
-                                ).first
-                                
-                                if (webView?.url != null) {
-                                    M3u8Helper.generateM3u8(
-                                        this@FaselHD.name,
-                                        webView.url.toString(),
-                                        referer = mainUrl
-                                    ).toList().forEach(callback)
-                                }
-                            }
-                        } catch (e: Exception) {
-                            // Ignore errors
+                            )
                         }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Ignore download source failure
                     }
                 }
-            }.awaitAll()
+            }
+
+            iframeUrls.forEach { embedUrl ->
+                jobs += async {
+                    try {
+                        val resolved = WebViewResolver(
+                            Regex("""\.m3u8""")
+                        ).resolveUsingWebView(
+                            requestCreator("GET", embedUrl, referer = mainUrl)
+                        ).first
+
+                        val m3u8Url = resolved?.url?.toString()
+                        if (!m3u8Url.isNullOrBlank()) {
+                            val generated = M3u8Helper.generateM3u8(
+                                this@FaselHD.name,
+                                m3u8Url,
+                                referer = mainUrl
+                            )
+                            if (generated.isNotEmpty()) {
+                                generated.forEach(emitLink)
+                            } else {
+                                emitLink(
+                                    newExtractorLink(
+                                        source = this@FaselHD.name,
+                                        name = "${this@FaselHD.name} HLS",
+                                        url = m3u8Url,
+                                        type = ExtractorLinkType.M3U8
+                                    ) {
+                                        this.referer = this@FaselHD.mainUrl
+                                    }
+                                )
+                            }
+                        } else {
+                            if (loadExtractor(embedUrl, mainUrl, subtitleCallback, emitLink)) {
+                                foundAny.set(true)
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Ignore single embed failure
+                    }
+                }
+            }
+
+            jobs.awaitAll()
         }
-        return true
+
+        return foundAny.get()
     }
 }

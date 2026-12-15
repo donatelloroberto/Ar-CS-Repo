@@ -1,12 +1,12 @@
-version = 12
+version = 13
 
 cloudstream {
     language = "ar"
     description = "مشاهدة الافلام والمسلسلات - FaselHD"
 
-    authors = listOf("AbuRepo")
+    authors = listOf("donatelloroberto", "AbuRepo")
 
-    status = 1 // Working
+    status = 1
 
     tvTypes = listOf(
         "Movie",
@@ -15,5 +15,5 @@ cloudstream {
         "AsianDrama"
     )
 
-    iconUrl = "https://faselhd.cloud/wp-content/uploads/2022/02/favicon.png"
+    iconUrl = "https://www.faselhds.biz/favicon.ico"
 }

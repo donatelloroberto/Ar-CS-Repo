@@ -1,11 +1,8 @@
 {
-    "name": "Arabic Providers",
-    "description": "Arabic streaming providers for CloudStream - FaselHD, MyCima, CimaLeek, EgyBest, EgyDead, ArabSeed",
-    "manifestVersion": 1,
-    "authors": [
-        "AbuRepo"
-    ],
-    "pluginLists": [
-        "https://raw.githubusercontent.com/alyabroudy1/Abu-Repo/builds/plugins.json"
-    ]
+  "name": "Arabic Providers (Ar-CS-Repo)",
+  "description": "Arabic streaming providers for CloudStream - FaselHD, MyCima, CimaLeek, EgyBest, EgyDead, ArabSeed",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://raw.githubusercontent.com/donatelloroberto/Ar-CS-Repo/builds/plugins.json"
+  ]
 }

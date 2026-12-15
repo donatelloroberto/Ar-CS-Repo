@@ -1,51 +1,37 @@
-# Arabic CloudStream Extensions
+# Ar-CS-Repo — Arabic CloudStream Extensions
 
 A collection of Arabic content providers for [CloudStream](https://github.com/recloudstream/cloudstream).
 
 ## Providers
 
-| Provider | Status | Content Types |
-|----------|--------|---------------|
-| **FaselHD** | ✅ Working | Movies, TV Series, Anime, Asian Drama |
-| **MyCima** | ✅ Working | Movies, TV Series |
-| **CimaLeek** | ✅ Working | Movies, TV Series, Anime, Asian Drama |
-| **EgyBest** | ✅ Working | Movies, TV Series |
-| **EgyDead** | ✅ Working | Movies, TV Series, Anime |
-| **ArabSeed** | ✅ Working | Movies, TV Series |
+| Provider | Version | Content Types |
+|----------|---------|---------------|
+| **FaselHD** | 13 | Movies, TV Series, Anime, Asian Drama |
+| **MyCima** | 7 | Movies, TV Series |
+| **CimaLeek** | 7 | Movies, TV Series, Anime, Asian Drama |
+| **EgyBest** | 7 | Movies, TV Series |
+| **EgyDead** | 7 | Movies, TV Series, Anime |
+| **ArabSeed** | 7 | Movies, TV Series |
 
 ## Installation
 
 1. Open CloudStream
-2. Go to Settings → Extensions → Add Repository
-3. Enter the repo URL: `https://raw.githubusercontent.com/YOUR_USERNAME/Abu-Repo/builds/repo.json`
+2. Go to **Settings → Extensions → Add Repository**
+3. Enter the repository URL:
+   `https://raw.githubusercontent.com/donatelloroberto/Ar-CS-Repo/builds/repo.json`
 4. Install the providers you want
 
-## Building
+## Building Locally
 
 ```bash
-# Build all providers
-./gradlew assembleDebug
+# Build all .cs3 plugins and generate build/plugins.json
+./gradlew make makePluginsJson
 
-# Build specific provider
-./gradlew :FaselHD:assembleDebug
+# Build a specific provider
+./gradlew :FaselHD:make
 ```
 
-## Deployment
+## Automated Deployment (GitHub Actions)
 
-After building:
-1. The `.cs3` files will be in each provider's `build/outputs/` directory
-2. Push to GitHub and create a `builds` branch with the `plugins.json` and `.cs3` files
-
-## Features
-
-- 🎬 Search across all providers
-- 📺 TV Series with season/episode support
-- 🎞️ Multiple video quality options
-- 🔗 Multi-server fallback
-- 🌐 Arabic language support
-
-## Credits
-
-- Built using [CloudStream Gradle Plugin](https://github.com/recloudstream/gradle)
-- Uses [NiceHttp](https://github.com/Blatzar/NiceHttp) for networking
-- Parsing with [Jsoup](https://jsoup.org/)
+Enable **Settings → Actions → General → Workflow permissions → Read and write permissions** on GitHub.
+Every push to `main`/`master` (or manual workflow run) compiles all `.cs3` plugins, generates `plugins.json`, and publishes them to the `builds` branch automatically.
