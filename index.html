@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Arabic Nuvio Providers</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0b1120; color: #e2e8f0; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 1rem; }
+    .card { background: #1e293b; padding: 2rem; border-radius: 14px; max-width: 540px; width: 100%; box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+    h1 { margin: 0 0 .5rem; font-size: 1.5rem; }
+    p { color: #94a3b8; line-height: 1.5; }
+    code { display: block; padding: .75rem; background: #0f172a; border-radius: 8px; font-size: .85rem; word-break: break-all; color: #38bdf8; }
+    ul { padding-left: 1.25rem; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Arabic Nuvio Providers</h1>
+    <p>Copy this manifest URL into <strong>Nuvio → Settings → Plugins → Add Repository</strong>:</p>
+    <code id="manifest-url"></code>
+    <ul>
+      <li>FaselHD</li>
+      <li>MyCima</li>
+      <li>CimaLeek</li>
+      <li>EgyBest</li>
+      <li>EgyDead</li>
+      <li>ArabSeed</li>
+    </ul>
+  </div>
+  <script>
+    document.getElementById("manifest-url").textContent = window.location.origin + "/manifest.json";
+  </script>
+</body>
+</html>

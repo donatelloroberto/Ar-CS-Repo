@@ -1,0 +1,137 @@
+{
+  "name": "Arabic Nuvio Providers",
+  "version": "1.0.0",
+  "description": "Arabic streaming providers for Nuvio — FaselHD, MyCima, CimaLeek, EgyBest, EgyDead, ArabSeed",
+  "author": "donatelloroberto",
+  "scrapers": [
+    {
+      "id": "ar-faselhd",
+      "name": "FaselHD",
+      "description": "مشاهدة الافلام والمسلسلات - FaselHD",
+      "version": "1.0.0",
+      "author": "donatelloroberto",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/faselhd.js",
+      "enabled": true,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "ar"
+      ],
+      "logo": "https://www.faselhds.biz/favicon.ico"
+    },
+    {
+      "id": "ar-mycima",
+      "name": "MyCima",
+      "description": "ماي سيما - مشاهدة أحدث الأفلام والمسلسلات",
+      "version": "1.0.0",
+      "author": "donatelloroberto",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/mycima.js",
+      "enabled": true,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "ar"
+      ],
+      "logo": "https://my-cima.video/favicon.ico"
+    },
+    {
+      "id": "ar-cimaleek",
+      "name": "CimaLeek",
+      "description": "مشاهدة افلام ومسلسلات - CimaLeek",
+      "version": "1.0.0",
+      "author": "donatelloroberto",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/cimaleek.js",
+      "enabled": true,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "ar"
+      ],
+      "logo": "https://cimaleek.to/favicon.ico"
+    },
+    {
+      "id": "ar-egybest",
+      "name": "EgyBest",
+      "description": "ايجي بست - مشاهدة أفلام ومسلسلات",
+      "version": "1.0.0",
+      "author": "donatelloroberto",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/egybest.js",
+      "enabled": true,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "ar"
+      ],
+      "logo": "https://egybest.la/favicon.ico"
+    },
+    {
+      "id": "ar-egydead",
+      "name": "EgyDead",
+      "description": "مشاهدة افلام و مسلسلات و انمي - EgyDead",
+      "version": "1.0.0",
+      "author": "donatelloroberto",
+      "supportedTypes": [
+        "movie",
+        "tv",
+        "anime"
+      ],
+      "filename": "providers/egydead.js",
+      "enabled": true,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "ar"
+      ],
+      "logo": "https://egydead.media/favicon.ico"
+    },
+    {
+      "id": "ar-arabseed",
+      "name": "ArabSeed",
+      "description": "عرب سيد - مشاهدة أفلام ومسلسلات",
+      "version": "1.0.0",
+      "author": "donatelloroberto",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/arabseed.js",
+      "enabled": true,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "ar"
+      ],
+      "logo": "https://a.asd.homes/favicon.ico"
+    }
+  ]
+}
